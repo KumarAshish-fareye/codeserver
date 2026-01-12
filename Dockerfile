@@ -1,4 +1,3 @@
-
 ARG BASE=debian:12
 FROM scratch AS packages
 COPY release-packages/code-server*.deb /tmp/
@@ -8,8 +7,7 @@ FROM $BASE
 ENV TZ=Asia/Kolkata \
     DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update \
-  && apt-get install -y \
+RUN apt-get update && apt-get install -y \
     curl \
     dumb-init \
     zsh \
@@ -24,9 +22,15 @@ RUN apt-get update \
     sudo \
     vim.tiny \
     lsb-release \
+    gnupg \
+    wget \
+    build-essential \
+    apt-transport-https \
+    ca-certificates \
+  && wget -qO - https://packages.adoptium.net/artifactory/api/gpg/key/public | gpg --dearmor | tee /etc/apt/trusted.gpg.d/adoptium.gpg > /dev/null \
+  && echo "deb https://packages.adoptium.net/artifactory/deb $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/adoptium.list \
   && git lfs install
 
-# https://wiki.debian.org/Locale#Manually
 RUN sed -i "s/# en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen \
   && locale-gen
 ENV LANG=en_US.UTF-8
@@ -44,68 +48,50 @@ RUN ARCH="$(dpkg --print-architecture)" \
 COPY entrypoint.sh /usr/bin/entrypoint.sh
 RUN --mount=from=packages,src=/tmp,dst=/tmp/packages dpkg -i /tmp/packages/code-server*$(dpkg --print-architecture).deb
 
-RUN mkdir /usr/local/.nvm \
-mkdir /usr/local/node
-
-RUN apt install -y curl
 ENV NVM_DIR=/usr/local/.nvm
 ENV NODE_VERSION=16.20.2
-RUN curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-RUN . "$NVM_DIR/nvm.sh" && nvm install ${NODE_VERSION}
-RUN . "$NVM_DIR/nvm.sh" && nvm use v${NODE_VERSION}
-RUN . "$NVM_DIR/nvm.sh" && nvm alias default v${NODE_VERSION}
+RUN mkdir -p $NVM_DIR \
+  && curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash \
+  && . "$NVM_DIR/nvm.sh" \
+  && nvm install ${NODE_VERSION} \
+  && nvm alias default v${NODE_VERSION} \
+  && nvm use default
 ENV PATH="${NVM_DIR}/versions/node/v${NODE_VERSION}/bin/:${PATH}"
-RUN node --version
-RUN npm --version
 
-
-
-#Installing Go Lang
 ENV GO_VERSION=1.20
 RUN ARCH="$(dpkg --print-architecture)" \
-&& curl -fsSL "https://golang.org/dl/go${GO_VERSION}.linux-$ARCH.tar.gz" |tar -C /usr/local -xzf -
+  && curl -fsSL "https://golang.org/dl/go${GO_VERSION}.linux-$ARCH.tar.gz" | tar -C /usr/local -xzf -
 ENV PATH=$PATH:/usr/local/go/bin
-RUN go version
 
 RUN apt-get update && apt-get install -y \
     ruby \
     ruby-dev \
     rubygems \
-    wget \
-    openjdk-8-jdk \
-    openjdk-17-jdk \
-    openjdk-21-jdk \
+    python3 \
+    temurin-8-jdk \
+    temurin-17-jdk \
+    temurin-21-jdk \
     maven \
-    python3 
+  && gem install compass
 
+# 8. Set Java 17 as default
+# Note: Paths in Temurin repo use /usr/lib/jvm/temurin-X-jdk-[arch]
+RUN ARCH_LONG="$(dpkg --print-architecture)" && \
+    if [ "$ARCH_LONG" = "amd64" ]; then JAVA_ARCH="amd64"; else JAVA_ARCH="arm64"; fi && \
+    update-alternatives --set java /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/java && \
+    update-alternatives --set javac /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/javac
 
-RUN update-alternatives --set java /usr/lib/jvm/java-17-openjdk-amd64/bin/java \
-    && update-alternatives --set javac /usr/lib/jvm/java-17-openjdk-amd64/bin/javac
-
-# 3. Define Global Environment Variables
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
+# 9. Install Node Global Packages
+RUN npm install -g bower yarn grunt
 
-
-RUN apt install -y build-essential apt-transport-https ca-certificates
-
-
-RUN sudo apt update && sudo apt install  ruby-dev ruby -y && sudo gem install compass
-
-RUN npm --version
-
-RUN npm install -g bower && npm install -g yarn && npm install -g grunt
-
-# Allow users to have scripts run on container startup to prepare workspace.
-# https://github.com/coder/code-server/issues/5177
+# 10. Final Config
 ENV ENTRYPOINTD=/home/coder/entrypoint.d
-
 EXPOSE 8080
-# This way, if someone sets $DOCKER_USER, docker-exec will still work as
-# the uid will remain the same. note: only relevant if -u isn't passed to
-# docker-run.
 USER 1000
 ENV USER=coder
 WORKDIR /home/coder
+
 ENTRYPOINT ["/usr/bin/entrypoint.sh", "--bind-addr", "0.0.0.0:8080", "."]
