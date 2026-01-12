@@ -24,9 +24,7 @@ RUN apt-get update \
     sudo \
     vim.tiny \
     lsb-release \
-  && git lfs install \
-  && rm -rf /var/lib/apt/lists/* \
-  && rm -rf /etc/apt/sources.list.d/* 
+  && git lfs install
 
 # https://wiki.debian.org/Locale#Manually
 RUN sed -i "s/# en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen \
