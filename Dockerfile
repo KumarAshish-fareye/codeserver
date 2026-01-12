@@ -69,15 +69,16 @@ RUN ARCH="$(dpkg --print-architecture)" \
 ENV PATH=$PATH:/usr/local/go/bin
 RUN go version
 
-RUN apt-get update \
-  && apt-get install -y \
-  ruby-full \
-  wget \
-  openjdk-8-jdk \
-  openjdk-17-jdk \
-  openjdk-21-jdk \
-  maven \
-  python3
+RUN apt-get update && apt-get install -y \
+    ruby \
+    ruby-dev \
+    rubygems \
+    wget \
+    openjdk-8-jdk \
+    openjdk-17-jdk \
+    openjdk-21-jdk \
+    maven \
+    python3 
 
 
 RUN update-alternatives --set java /usr/lib/jvm/java-17-openjdk-amd64/bin/java \
