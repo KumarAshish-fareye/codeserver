@@ -41,9 +41,15 @@ jobs:
           fileName: "*.deb"
           out-file-path: "release-packages"
 
-      - name: Publish to Docker
-        run: ./ci/steps/docker-buildx-push.sh
+      - name: Build and push Docker Image
+        run: |
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION=${VERSION} \
+            --tag ${DOCKER_REGISTRY}:${VERSION} \
+            --tag ${DOCKER_REGISTRY}:latest \
+            --push \
+            .
         env:
           VERSION: ${{ env.VERSION }}
-          GITHUB_TOKEN: ${{ github.token }}
           DOCKER_REGISTRY: docker.io/ashish155/codeserver
