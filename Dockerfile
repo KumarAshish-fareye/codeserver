@@ -101,7 +101,7 @@ RUN npm install -g bower && npm install -g yarn && npm install -g grunt
 
 # Allow users to have scripts run on container startup to prepare workspace.
 # https://github.com/coder/code-server/issues/5177
-ENV ENTRYPOINTD=${HOME}/entrypoint.d
+ENV ENTRYPOINTD=/home/coder/entrypoint.d
 
 EXPOSE 8080
 # This way, if someone sets $DOCKER_USER, docker-exec will still work as
