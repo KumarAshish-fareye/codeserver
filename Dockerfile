@@ -1,12 +1,15 @@
+# 1. Build stage for packages
 ARG BASE=debian:12
 FROM scratch AS packages
 COPY release-packages/code-server*.deb /tmp/
 
+# 2. Main stage
 FROM $BASE
 
 ENV TZ=Asia/Kolkata \
     DEBIAN_FRONTEND=noninteractive
 
+# 3. Install dependencies
 RUN apt-get update && apt-get install -y \
     curl \
     dumb-init \
@@ -31,13 +34,16 @@ RUN apt-get update && apt-get install -y \
   && echo "deb https://packages.adoptium.net/artifactory/deb $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/adoptium.list \
   && git lfs install
 
+# 4. Setup Locales
 RUN sed -i "s/# en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen \
   && locale-gen
 ENV LANG=en_US.UTF-8
 
+# 5. Setup User (coder)
 RUN adduser --gecos '' --disabled-password coder \
   && echo "coder ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers.d/nopasswd
 
+# 6. Install fixuid
 RUN ARCH="$(dpkg --print-architecture)" \
   && curl -fsSL "https://github.com/boxboat/fixuid/releases/download/v0.5/fixuid-0.5-linux-$ARCH.tar.gz" | tar -C /usr/local/bin -xzf - \
   && chown root:root /usr/local/bin/fixuid \
@@ -45,9 +51,14 @@ RUN ARCH="$(dpkg --print-architecture)" \
   && mkdir -p /etc/fixuid \
   && printf "user: coder\ngroup: coder\n" > /etc/fixuid/config.yml
 
+# 7. Copy and Fix Entrypoint Permissions (CRITICAL FIX)
 COPY entrypoint.sh /usr/bin/entrypoint.sh
+RUN chmod +x /usr/bin/entrypoint.sh
+
+# 8. Install code-server from deb
 RUN --mount=from=packages,src=/tmp,dst=/tmp/packages dpkg -i /tmp/packages/code-server*$(dpkg --print-architecture).deb
 
+# 9. Install Node via NVM
 ENV NVM_DIR=/usr/local/.nvm
 ENV NODE_VERSION=16.20.2
 RUN mkdir -p $NVM_DIR \
@@ -58,11 +69,13 @@ RUN mkdir -p $NVM_DIR \
   && nvm use default
 ENV PATH="${NVM_DIR}/versions/node/v${NODE_VERSION}/bin/:${PATH}"
 
+# 10. Install Go
 ENV GO_VERSION=1.20
 RUN ARCH="$(dpkg --print-architecture)" \
   && curl -fsSL "https://golang.org/dl/go${GO_VERSION}.linux-$ARCH.tar.gz" | tar -C /usr/local -xzf -
 ENV PATH=$PATH:/usr/local/go/bin
 
+# 11. Install Ruby, Python, and Java
 RUN apt-get update && apt-get install -y \
     ruby \
     ruby-dev \
@@ -74,20 +87,21 @@ RUN apt-get update && apt-get install -y \
     maven \
   && gem install compass
 
-# 8. Set Java 17 as default
-# Note: Paths in Temurin repo use /usr/lib/jvm/temurin-X-jdk-[arch]
+# 12. Set Java 17 as default (Dynamic Architecture Fix)
 RUN ARCH_LONG="$(dpkg --print-architecture)" && \
     if [ "$ARCH_LONG" = "amd64" ]; then JAVA_ARCH="amd64"; else JAVA_ARCH="arm64"; fi && \
     update-alternatives --set java /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/java && \
-    update-alternatives --set javac /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/javac
+    update-alternatives --set javac /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/javac && \
+    ln -s /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH /usr/lib/jvm/default-java
 
-ENV JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
+# Set JAVA_HOME to the symlink created above so it works on any architecture
+ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-# 9. Install Node Global Packages
+# 13. Install Node Global Packages
 RUN npm install -g bower yarn grunt
 
-# 10. Final Config
+# 14. Final Config
 ENV ENTRYPOINTD=/home/coder/entrypoint.d
 EXPOSE 8080
 USER 1000
