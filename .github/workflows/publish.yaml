@@ -33,14 +33,6 @@ jobs:
           echo "VERSION=$CLEAN_VERSION" >> $GITHUB_ENV
           echo "tag=$CLEAN_VERSION" >> $GITHUB_OUTPUT
 
-      - name: Download release artifacts
-        uses: robinraju/release-downloader@v1.10
-        with:
-          repository: "coder/code-server"
-          tag: v4.107.1
-          fileName: "*.deb"
-          out-file-path: "release-packages"
-
       - name: Build and push Docker Image
         run: |
           docker buildx build \

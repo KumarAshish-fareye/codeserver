@@ -6,19 +6,17 @@ networks:
 
 services:
   code-server:
-    image: ashish155/codeserver:0.5.2
+    image: ashish155/codeserver:latest
     container_name: code-server
     environment:
       - PUID=1000
       - PGID=1000
       - TZ=Europe/London
-      - PASSWORD=password #optional
-      - SUDO_PASSWORD=password #optional
-      - DEFAULT_WORKSPACE=/config/workspace #optional
-      - NODE_OPTIONS=--max_old_space_size=4096
+      - PASSWORD=password
+      - DEFAULT_WORKSPACE=/codebase
     volumes:
       - ~/.docker-conf/code-server/config:/home/coder/.local/share/code-server
-      # - /$HOME/codebase:/codebase
+      - /~/codebase:/codebase
     ports:
       - 8040:8080
     restart: unless-stopped

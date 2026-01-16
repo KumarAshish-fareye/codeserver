@@ -1,7 +1,16 @@
-# 1. Build stage for packages
+# 1. Build stage for packages (Downloads code-server directly)
 ARG BASE=debian:12
-FROM scratch AS packages
-COPY release-packages/code-server*.deb /tmp/
+FROM $BASE AS packages
+
+# ARG for version control (easy to update later)
+ARG CODE_SERVER_VERSION=4.107.1
+
+RUN apt-get update && apt-get install -y curl ca-certificates
+
+# Detects arch (amd64/arm64) and downloads the matching .deb
+RUN ARCH="$(dpkg --print-architecture)" && \
+    curl -fL "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server_${CODE_SERVER_VERSION}_${ARCH}.deb" \
+    -o /tmp/code-server.deb
 
 # 2. Main stage
 FROM $BASE
@@ -51,12 +60,13 @@ RUN ARCH="$(dpkg --print-architecture)" \
   && mkdir -p /etc/fixuid \
   && printf "user: coder\ngroup: coder\n" > /etc/fixuid/config.yml
 
-# 7. Copy and Fix Entrypoint Permissions (CRITICAL FIX)
+# 7. Copy and Fix Entrypoint Permissions
 COPY entrypoint.sh /usr/bin/entrypoint.sh
 RUN chmod +x /usr/bin/entrypoint.sh
 
-# 8. Install code-server from deb
-RUN --mount=from=packages,src=/tmp,dst=/tmp/packages dpkg -i /tmp/packages/code-server*$(dpkg --print-architecture).deb
+# 8. Install code-server from the 'packages' stage
+RUN --mount=from=packages,src=/tmp/code-server.deb,dst=/tmp/code-server.deb \
+    dpkg -i /tmp/code-server.deb && rm /tmp/code-server.deb
 
 # 9. Install Node via NVM
 ENV NVM_DIR=/usr/local/.nvm
@@ -94,7 +104,7 @@ RUN ARCH_LONG="$(dpkg --print-architecture)" && \
     update-alternatives --set javac /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH/bin/javac && \
     ln -s /usr/lib/jvm/temurin-17-jdk-$JAVA_ARCH /usr/lib/jvm/default-java
 
-# Set JAVA_HOME to the symlink created above so it works on any architecture
+# Set JAVA_HOME
 ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
