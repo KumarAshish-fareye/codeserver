@@ -66,7 +66,7 @@ RUN chmod +x /usr/bin/entrypoint.sh
 
 # 8. Install code-server from the 'packages' stage
 RUN --mount=from=packages,src=/tmp/code-server.deb,dst=/tmp/code-server.deb \
-    dpkg -i /tmp/code-server.deb && rm /tmp/code-server.deb
+    dpkg -i /tmp/code-server.deb
 
 # 9. Install Node via NVM
 ENV NVM_DIR=/usr/local/.nvm
