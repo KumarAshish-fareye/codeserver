@@ -65,18 +65,26 @@ COPY entrypoint.sh /usr/bin/entrypoint.sh
 RUN chmod +x /usr/bin/entrypoint.sh
 
 # 8. Install code-server from the 'packages' stage
+# FIX: Removed 'rm' command because build mounts are read-only/busy
 RUN --mount=from=packages,src=/tmp/code-server.deb,dst=/tmp/code-server.deb \
     dpkg -i /tmp/code-server.deb
 
 # 9. Install Node via NVM
 ENV NVM_DIR=/usr/local/.nvm
 ENV NODE_VERSION=16.20.2
+
+# FIX: Create dir, install NVM/Node, grant permissions, and symlink binaries
 RUN mkdir -p $NVM_DIR \
   && curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash \
   && . "$NVM_DIR/nvm.sh" \
   && nvm install ${NODE_VERSION} \
   && nvm alias default v${NODE_VERSION} \
-  && nvm use default
+  && nvm use default \
+  && chmod -R a+rx $NVM_DIR \
+  && ln -sf $NVM_DIR/versions/node/v${NODE_VERSION}/bin/node /usr/local/bin/node \
+  && ln -sf $NVM_DIR/versions/node/v${NODE_VERSION}/bin/npm /usr/local/bin/npm \
+  && ln -sf $NVM_DIR/versions/node/v${NODE_VERSION}/bin/npx /usr/local/bin/npx
+
 ENV PATH="${NVM_DIR}/versions/node/v${NODE_VERSION}/bin/:${PATH}"
 
 # 10. Install Go
@@ -109,7 +117,11 @@ ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 # 13. Install Node Global Packages
-RUN npm install -g bower yarn grunt
+# FIX: Symlink global packages so 'coder' can find them
+RUN npm install -g bower yarn grunt \
+  && ln -sf $(which bower) /usr/local/bin/bower \
+  && ln -sf $(which yarn) /usr/local/bin/yarn \
+  && ln -sf $(which grunt) /usr/local/bin/grunt
 
 # 14. Final Config
 ENV ENTRYPOINTD=/home/coder/entrypoint.d
