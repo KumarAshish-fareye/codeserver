@@ -71,7 +71,7 @@ RUN --mount=from=packages,src=/tmp/code-server.deb,dst=/tmp/code-server.deb \
 
 # 9. Install Node via NVM
 ENV NVM_DIR=/usr/local/.nvm
-ENV NODE_VERSION=16.20.2
+ENV NODE_VERSION=18.18.0
 
 # FIX: Create dir, install NVM/Node, grant permissions, and symlink binaries
 RUN mkdir -p $NVM_DIR \
