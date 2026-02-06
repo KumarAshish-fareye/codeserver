@@ -125,9 +125,12 @@ RUN npm install -g bower yarn grunt \
 
 # 14. Final Config
 ENV ENTRYPOINTD=/home/coder/entrypoint.d
-EXPOSE 8080
+EXPOSE 12345
+EXPOSE 8080-8089
+EXPOSE 3000-3010
+EXPOSE 5173-5180
 USER 1000
 ENV USER=coder
 WORKDIR /home/coder
 
-ENTRYPOINT ["/usr/bin/entrypoint.sh", "--bind-addr", "0.0.0.0:8080", "."]
+ENTRYPOINT ["/usr/bin/entrypoint.sh", "--bind-addr", "0.0.0.0:12345", "."]
