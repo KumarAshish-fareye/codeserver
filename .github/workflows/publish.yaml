@@ -75,9 +75,9 @@ jobs:
       - name: Package Helm chart
         run: |
           helm dependency update ${{ env.HELM_CHART_PATH }} || true
-          helm package ${{ env.HELM_CHART_PATH }}
+          helm package ${{ env.HELM_CHART_PATH }} --version ${{ steps.version.outputs.VERSION }} --app-version ${{ steps.version.outputs.VERSION }}
 
       - name: Push Helm chart to GHCR
         run: |
-          helm push my-app-${{ steps.version.outputs.VERSION }}.tgz \
+          helm push codeserver-${{ steps.version.outputs.VERSION }}.tgz \
             oci://ghcr.io/${{ steps.names.outputs.OWNER }}/helm
