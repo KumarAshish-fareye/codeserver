@@ -3,10 +3,9 @@ networks:
     name: code-server-network
     driver: bridge
 
-
 services:
   code-server:
-    image: ashish155/codeserver:latest
+    image: ashish155/codeserver:0.5.8
     container_name: code-server
     environment:
       - PUID=1000
@@ -14,9 +13,14 @@ services:
       - TZ=Europe/London
       - PASSWORD=password
       - DEFAULT_WORKSPACE=/codebase
+    networks:
+      - common-bridge
     volumes:
-      - ~/.docker-conf/code-server/config:/home/coder/.local/share/code-server
-      - /~/codebase:/codebase
+      - codeserver-storage:/home/coder
+      - /Users/kumarashish/codebase:/codebase
     ports:
-      - 8040:8080
+      - "12345:12345" # code-server UI
+      - "8080-8089:8080-8089" # Java/General
+      - "3000-3010:3000-3010" # React
+      - "5173-5180:5173-5180" # SvelteKit/Vite
     restart: unless-stopped
