@@ -1,47 +1,71 @@
-name: Publish image
+name: Build & Release Docker + Helm
 
 on:
   push:
     tags:
-      - "*"
+      - "v*"
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  HELM_CHART_PATH: chart
 
 jobs:
-  docker:
+  release:
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
     steps:
-      - name: Checkout code-server
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
+      # -------------------------
+      # Docker
+      # -------------------------
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Login to Docker Hub
+      - name: Login to GHCR
         uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Get and set VERSION
-        id: vars
+      - name: Extract version
+        id: version
         run: |
-          # Uses the tag name, removing 'v' prefix if present
-          TAG="${{ github.ref_name }}"
-          CLEAN_VERSION="${TAG#v}"
-          echo "VERSION=$CLEAN_VERSION" >> $GITHUB_ENV
-          echo "tag=$CLEAN_VERSION" >> $GITHUB_OUTPUT
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Build and push Docker Image
+      - name: Build & push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.VERSION }}
+            ghcr.io/${{ env.IMAGE_NAME }}:latest
+
+      # -------------------------
+      # Helm (OCI)
+      # -------------------------
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Helm login to GHCR
         run: |
-          docker buildx build \
-            --platform linux/amd64,linux/arm64 \
-            --build-arg VERSION=${VERSION} \
-            --tag ${DOCKER_REGISTRY}:${VERSION} \
-            --tag ${DOCKER_REGISTRY}:latest \
-            --push \
-            .
-        env:
-          VERSION: ${{ env.VERSION }}
-          DOCKER_REGISTRY: docker.io/ashish155/codeserver
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io \
+            --username ${{ github.actor }} \
+            --password-stdin
+
+      - name: Package Helm chart
+        run: |
+          helm package ${{ env.HELM_CHART_PATH }}
+
+      - name: Push Helm chart to GHCR
+        run: |
+          helm push my-app-${{ steps.version.outputs.VERSION }}.tgz \
+            oci://ghcr.io/${{ github.repository_owner }}/helm
