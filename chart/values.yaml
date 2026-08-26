@@ -36,6 +36,13 @@ annotations: {}
 
 podAnnotations: {}
 
+# Extra labels to add to the pod template. Used e.g. to opt out of an Istio
+# ambient-mesh namespace (istio.io/dataplane-mode: none) so the in-image
+# Docker-in-Docker daemon keeps its full privileged capabilities
+# (NET_ADMIN/SYS_ADMIN), which Istio's ambient CNI otherwise strips.
+podLabels:
+  istio.io/dataplane-mode: none
+
 podSecurityContext: {}
   # fsGroup: 2000
 
