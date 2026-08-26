@@ -64,6 +64,9 @@ spec:
           {{- if .Values.securityContext.enabled }}
           securityContext:
             runAsUser: {{ .Values.securityContext.runAsUser }}
+            {{- if .Values.securityContext.privileged }}
+            privileged: true
+            {{- end }}
           {{- end }}
           {{- if .Values.lifecycle.enabled }}
           lifecycle:

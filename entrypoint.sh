@@ -18,6 +18,20 @@ if [ "${DOCKER_USER-}" ]; then
   fi
 fi
 
+# Start the inner Docker daemon (Docker-in-Docker). Requires the container to
+# be run with --privileged. Silently skipped if dockerd isn't installed.
+if command -v dockerd >/dev/null 2>&1 && [ ! -S /var/run/docker.sock ]; then
+  sudo sh -c 'dockerd >/var/log/dockerd.log 2>&1 &'
+  tries=0
+  while [ ! -S /var/run/docker.sock ] && [ "$tries" -lt 30 ]; do
+    sleep 1
+    tries=$((tries + 1))
+  done
+  if [ ! -S /var/run/docker.sock ]; then
+    echo "warning: dockerd did not start within 30s, see /var/log/dockerd.log" >&2
+  fi
+fi
+
 # Allow users to have scripts run on container startup to prepare workspace.
 # https://github.com/coder/code-server/issues/5177
 if [ -d "${ENTRYPOINTD}" ]; then

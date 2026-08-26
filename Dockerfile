@@ -3,7 +3,7 @@ ARG BASE=debian:12
 FROM $BASE AS packages
 
 # ARG for version control (easy to update later)
-ARG CODE_SERVER_VERSION=4.107.1
+ARG CODE_SERVER_VERSION=4.134.0
 
 RUN apt-get update && apt-get install -y curl ca-certificates
 
@@ -88,7 +88,7 @@ RUN mkdir -p $NVM_DIR \
 ENV PATH="${NVM_DIR}/versions/node/v${NODE_VERSION}/bin/:${PATH}"
 
 # 10. Install Go
-ENV GO_VERSION=1.20
+ENV GO_VERSION=1.25.14
 RUN ARCH="$(dpkg --print-architecture)" \
   && curl -fsSL "https://golang.org/dl/go${GO_VERSION}.linux-$ARCH.tar.gz" | tar -C /usr/local -xzf -
 ENV PATH=$PATH:/usr/local/go/bin
@@ -122,6 +122,27 @@ RUN npm install -g bower yarn grunt \
   && ln -sf $(which bower) /usr/local/bin/bower \
   && ln -sf $(which yarn) /usr/local/bin/yarn \
   && ln -sf $(which grunt) /usr/local/bin/grunt
+
+# 13b. Install Docker Engine (Docker-in-Docker)
+# NOTE: the inner dockerd is started by entrypoint.sh and needs the container
+# to be run with --privileged.
+RUN install -m 0755 -d /etc/apt/keyrings \
+  && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
+  && chmod a+r /etc/apt/keyrings/docker.asc \
+  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+    > /etc/apt/sources.list.d/docker.list \
+  && apt-get update \
+  && apt-get install -y \
+    docker-ce \
+    docker-ce-cli \
+    containerd.io \
+    docker-buildx-plugin \
+    docker-compose-plugin \
+    iptables \
+    uidmap \
+  && mkdir -p /etc/docker \
+  && echo '{"group": "docker", "storage-driver": "vfs"}' > /etc/docker/daemon.json \
+  && usermod -aG docker coder
 
 # 14. Final Config
 ENV ENTRYPOINTD=/home/coder/entrypoint.d

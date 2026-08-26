@@ -98,6 +98,11 @@ securityContext:
   enabled: true
   fsGroup: 1000
   runAsUser: 1000
+  # Required for the in-image Docker-in-Docker daemon started by entrypoint.sh.
+  # Leave false unless you need to build/run containers from inside code-server;
+  # the extraContainers docker:dind sidecar below is a non-privileged-main-container
+  # alternative.
+  privileged: true
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious

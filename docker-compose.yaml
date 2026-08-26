@@ -15,8 +15,10 @@ services:
       - DEFAULT_WORKSPACE=/codebase
     networks:
       - common-bridge
+    privileged: true
     volumes:
       - codeserver-storage:/home/coder
+      - docker-data:/var/lib/docker
       - /Users/kumarashish/codebase:/codebase
     ports:
       - "12345:12345" # code-server UI
